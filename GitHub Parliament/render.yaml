@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: uk-bill-tracker
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 bill-tracker.py

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flint Global · Bill Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f131e; --panel:#161b27; --panel-2:#1d2433; --line:#2a3344;
+    --ink:#eaf1f8; --ink-dim:#a9b6c8; --ink-faint:#6c798c;
+    --accent:#30a1ef; --accent-ink:#07111d; --accent-2:#ff48a5;
+    --good:#3ecf8e; --bad:#e8736b; --warn:#e8b66b;
+    --radius:12px; --shadow:0 1px 0 rgba(255,255,255,.03), 0 10px 28px rgba(0,0,0,.45);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  button{font-family:inherit;cursor:pointer}
+  .app{display:grid;grid-template-columns:300px 1fr;height:100vh}
+
+  /* Sidebar */
+  .side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .brand{padding:20px 18px 16px;border-bottom:1px solid var(--line)}
+  .brand .flintlogo{width:104px;height:auto;display:block}
+  .brand .brandrow{display:flex;align-items:flex-start;gap:26px}
+  .brand .partner{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .brand .partner .pwith{color:#fff;opacity:.7;font-size:8.5px;letter-spacing:.5px;text-transform:uppercase;line-height:1;white-space:nowrap}
+  .brand .partner .parsagon{width:90px;height:auto;display:block;opacity:.95}
+  .brand .toolname{font-size:14px;font-weight:600;letter-spacing:.2px;margin-top:15px;color:var(--ink);line-height:1.3}
+  .brand .sub{color:var(--ink-faint);font-size:11.5px;margin-top:3px}
+  .side .scroll{overflow:auto;padding:14px 14px 24px;flex:1;min-height:0}
+  .grp{margin-bottom:20px}
+  .grp h2{font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--ink-faint);margin:0 0 9px 2px;font-weight:700}
+  .bill{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    padding:10px 11px;border-radius:9px;margin-bottom:7px;transition:.12s;font-size:13.5px;line-height:1.25}
+  .bill:hover{border-color:#39455c;background:#20283a}
+  .bill.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .bill .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .bill .dot.on{background:var(--good)} .bill .dot.off{background:var(--ink-faint)}
+  .bill .nm{flex:1;overflow:hidden}
+  .bill .nm small{display:block;color:var(--ink-faint);font-size:10.5px;margin-top:1px}
+  .srcrow{display:flex;align-items:center;gap:9px;padding:6px 4px;border-radius:8px;cursor:pointer}
+  .srcrow:hover{background:var(--panel-2)}
+  .srcrow input{accent-color:var(--accent);width:15px;height:15px}
+
+  /* Main */
+  .main{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .topbar{padding:15px 22px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#141a26,#0f131e);display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .billhead{flex:1;min-width:260px}
+  .billhead h1{font-size:18px;font-weight:700;margin:0 0 6px;line-height:1.25}
+  .billhead .meta{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .ctl{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px}
+  select.ctl{appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23aab2c0' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+  .btn{background:var(--accent);color:var(--accent-ink);border:none;border-radius:10px;padding:10px 15px;font-weight:650;font-size:13.5px;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{filter:brightness(1.07)}
+  .btn.ghost{background:var(--panel);color:var(--ink-dim);border:1px solid var(--line);font-weight:550}
+  .btn.ghost:hover{color:var(--ink);border-color:#39455c;filter:none}
+  .spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .stage{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--accent);background:#11283c;border:1px solid #1d3b57;padding:3px 9px;border-radius:999px}
+  .house{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;letter-spacing:.4px;padding:3px 8px 3px 5px;border-radius:999px;text-transform:uppercase;color:#fff;white-space:nowrap}
+  .house svg{width:12px;height:12px}
+  .house-commons{background:#006e46}.house-lords{background:#b50938}
+  .upd{color:var(--ink-faint);font-size:11.5px}
+
+  .results{overflow:auto;flex:1;min-height:0;padding:14px 22px 70px}
+  .section{margin-bottom:26px}
+  .section > h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--ink-dim);font-weight:700;
+    margin:0 0 11px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line);padding-bottom:7px}
+  .section > h2 .ct{color:var(--ink-faint);font-weight:600}
+  .section > h2 .fdot{width:9px;height:9px;border-radius:2px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);transition:.12s;position:relative}
+  .card:hover{border-color:#39455c}
+  .card .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+  .badge{font-size:10.5px;font-weight:700;letter-spacing:.3px;padding:3px 8px;border-radius:999px;white-space:nowrap;text-transform:uppercase}
+  .when{color:var(--ink-faint);font-size:12px;font-variant-numeric:tabular-nums}
+  .member{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:6px;border:1px solid rgba(0,0,0,.22);white-space:nowrap}
+  .member-unknown{background:var(--panel-2);color:var(--ink-dim);border-color:var(--line)}
+  .member.lead{box-shadow:0 0 0 2px rgba(255,255,255,.20) inset}
+  .pill{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink-dim);background:var(--panel-2);text-transform:uppercase;letter-spacing:.3px}
+  .pill.gov{background:#11283c;border-color:#1d3b57;color:#7fc2f5}
+  .pill.good{background:#11321f;border-color:#1d5435;color:var(--good)}
+  .pill.bad{background:#33191c;border-color:#5a2a2a;color:var(--bad)}
+  .pill.role{background:#241b34;border-color:#3a2b52;color:#cdb4f0;text-transform:none;letter-spacing:0;font-weight:600}
+  .card h3{margin:1px 0 6px;font-size:14.5px;line-height:1.35;font-weight:650}
+  .card h3 a{text-decoration:none}.card h3 a:hover{color:var(--accent)}
+  .card .body{color:var(--ink-dim);font-size:13.5px;margin:0}
+  .card .body mark{background:rgba(255,72,165,.22);color:#ffd0e6;padding:0 2px;border-radius:3px}
+  .card .explan{margin:8px 0 0;padding:8px 11px;background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;color:var(--ink-dim);font-size:13px;line-height:1.5}
+  .card .explan.loadingx{background:none;border:none;padding:6px 0 0;color:var(--ink-faint);font-size:12px}
+  .card .explan span{color:var(--ink-faint);font-weight:700;text-transform:uppercase;letter-spacing:.4px;font-size:10px;margin-right:7px}
+  .card .tags{margin-top:9px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .tag{font-size:11.5px;color:var(--ink-faint);background:var(--panel-2);border:1px solid var(--line);padding:2px 8px;border-radius:6px;text-decoration:none}
+  a.tag:hover{color:var(--accent);border-color:#39455c}
+  .sponsors{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .muted{color:var(--ink-faint);font-size:13px;padding:4px 2px 12px}
+
+  .b-amend{background:#1b3a5b;color:#9cc7f5}
+  .b-commit{background:#143d1c;color:#8fe09a}
+  .b-div{background:#3d3410;color:#e8d27f}
+  .b-men{background:#3d1f2a;color:#f0a8bd}
+  .f-amend{background:#9cc7f5}.f-commit{background:#8fe09a}.f-div{background:#e8d27f}.f-men{background:#f0a8bd}
+
+  .empty{text-align:center;color:var(--ink-faint);max-width:480px;margin:8vh auto}
+  .empty .big{font-size:46px;margin-bottom:8px;opacity:.5}
+  .empty h3{color:var(--ink-dim);font-weight:600;margin:0 0 6px}
+  .cand{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:9px;display:flex;gap:12px;align-items:center;text-align:left}
+  .cand .nm{flex:1}.cand .nm small{display:block;color:var(--ink-faint);font-size:11.5px;margin-top:2px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line);color:var(--ink);padding:11px 18px;border-radius:10px;box-shadow:var(--shadow);font-size:13.5px;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .skel{height:80px;background:linear-gradient(90deg,#161b27,#1d2433,#161b27);background-size:200% 100%;animation:sh 1.3s infinite;border-radius:12px;margin-bottom:10px}
+  @keyframes sh{to{background-position:-200% 0}}
+  @media(max-width:780px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brandrow">
+      <svg class="flintlogo" viewBox="0 0 126 57" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flint Global">
+        <g clip-path="url(#fl_clip)"><g>
+          <path d="M46.3726 23.2205L32.9844 35.8475V0.0327148L46.3726 23.2205Z" fill="#0F131E"/>
+          <path d="M32.9831 35.8484L65.517 56.3842H0.449219L32.9831 35.8484Z" fill="#9AB4D0"/>
+          <path d="M32.9831 0.0327148V35.8475L0.449219 56.3833L32.9831 0.0327148Z" fill="#CFD9E3"/>
+          <path d="M32.9844 35.8471L46.3726 23.2202L65.5183 56.383L32.9844 35.8471Z" fill="#30A1EF"/>
+          <path d="M77.2325 24.8071V27.2638H73.1943V29.1302H76.3052V31.5254H73.1943V35.8485H70.707V24.8071H77.2325Z" fill="#fff"/>
+          <path d="M84.9352 24.8071V33.3705H89.2275V35.8432H82.4492V24.8071H84.9352Z" fill="#fff"/>
+          <path d="M96.7935 24.8071V35.8485H94.3047V24.8071H96.7935Z" fill="#fff"/>
+          <path d="M105.278 35.8474H102.789V24.6816L109.756 30.5756V24.8061H112.27V35.9718L105.278 30.0779V35.8474Z" fill="#fff"/>
+          <path d="M117.23 27.2638V24.8071H125.021V27.2638H122.362V35.8485H119.874V27.2638H117.23Z" fill="#fff"/>
+        </g></g>
+        <defs><clipPath id="fl_clip"><rect width="125.098" height="56.3506" fill="#fff" transform="translate(0.449219 0.0327148)"/></clipPath></defs>
+      </svg>
+        <div class="partner"><span class="pwith">In partnership with</span><img class="parsagon" src="data:image/png;base64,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" alt="Parsagon"></div>
+      </div>
+      <div class="toolname">Bespoke UK Parliament Monitoring (Beta)</div>
+    </div>
+    <div class="scroll">
+      <div class="grp"><h2>Bills tracked</h2><div id="bills"></div></div>
+      <div class="grp"><h2>Show</h2><div id="feeds"></div></div>
+      <div class="grp"><h2>About</h2>
+        <div style="color:var(--ink-faint);font-size:12.5px;line-height:1.6">
+          Pick a bill to see its amendments, ministerial statements &amp; votes, and any mentions of your watch terms — from the selected time window.
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="billhead" id="billhead"><h1>UK Parliament Bill Tracker</h1><div class="meta"><span class="upd">Select a bill on the left to begin.</span></div></div>
+      <select id="since" class="ctl" title="Show everything from the last…">
+        <option value="1" selected>Last 24 hours</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <button id="refresh" class="btn ghost" title="Re-check this bill now">↻ Refresh</button>
+      <button id="copy" class="btn ghost" title="Copy this bill's developments as Markdown">Copy MD</button>
+    </div>
+    <div class="results" id="results">
+      <div class="empty"><div class="big">🏛️</div><h3>UK Parliament Bill Tracker</h3>
+        <div>Tracking seven bills for new amendments, ministerial commitments at the dispatch box, recorded votes, and mentions of your watch terms across the debates. Choose a bill on the left.</div></div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const FEEDS = [
+  {key:'amendments',  label:'New amendments',         cls:'b-amend', fdot:'f-amend'},
+  {key:'commitments', label:'Ministerial statements', cls:'b-commit',fdot:'f-commit'},
+  {key:'divisions',   label:'Recorded votes',          cls:'b-div',   fdot:'f-div'},
+  {key:'mentions',    label:'Watch-term mentions',      cls:'b-men',   fdot:'f-men'},
+];
+const PARTY = {
+  lab:{name:'Labour',bg:'#E4003B',fg:'#fff'}, con:{name:'Conservative',bg:'#0087DC',fg:'#fff'},
+  ld:{name:'Liberal Democrat',bg:'#FAA61A',fg:'#241803'}, snp:{name:'SNP',bg:'#FDF38E',fg:'#22200a'},
+  green:{name:'Green',bg:'#02A95B',fg:'#fff'}, reform:{name:'Reform UK',bg:'#12B6CF',fg:'#04222a'},
+  dup:{name:'DUP',bg:'#D46A4C',fg:'#fff'}, sf:{name:'Sinn Féin',bg:'#326760',fg:'#fff'},
+  pc:{name:'Plaid Cymru',bg:'#005B54',fg:'#fff'}, sdlp:{name:'SDLP',bg:'#2AA82C',fg:'#fff'},
+  alliance:{name:'Alliance',bg:'#F6CB2F',fg:'#23200a'}, uup:{name:'UUP',bg:'#48A5EE',fg:'#04223a'},
+  crossbench:{name:'Crossbench',bg:'#7A8694',fg:'#fff'}, bishop:{name:'Lords Spiritual',bg:'#6E4C9E',fg:'#fff'},
+  independent:{name:'Independent',bg:'#9AA6B5',fg:'#15202b'}, speaker:{name:'Speaker',bg:'#41484f',fg:'#fff'},
+};
+const PORTCULLIS='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.2 7.1l.85-3 2.35 1.85L12 3.1l2.6 2.85L17.95 4.1l-.15 3z"/><rect x="5.4" y="7.6" width="13.2" height="1.5" rx=".3"/><rect x="7.3" y="9.1" width="1.5" height="9.7"/><rect x="11.25" y="9.1" width="1.5" height="10.7"/><rect x="15.2" y="9.1" width="1.5" height="9.7"/><rect x="6" y="11.6" width="12" height="1.3"/><rect x="6" y="14.4" width="12" height="1.3"/></svg>';
+const HOUSE={Commons:{label:'Commons',cls:'house-commons'},Lords:{label:'Lords',cls:'house-lords'}};
+
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function nowMs(){return new Date().getTime();}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1900);}
+function houseBadge(h){const c=HOUSE[h];return c?`<span class="house ${c.cls}" title="House of ${esc(h)}">${PORTCULLIS}${c.label}</span>`:'';}
+function memberChip(member,party,role,lead){
+  if(!member) return '';
+  const p=PARTY[party]; const cls='member'+(lead?' lead':'')+(p?'':' member-unknown');
+  const st=p?`style="background:${p.bg};color:${p.fg}"`:'';
+  const tip=[role,p?p.name:'',lead?'lead sponsor':''].filter(Boolean).join(' · ');
+  return `<span class="${cls}" ${st} title="${esc(tip)}">${esc(member)}</span>`;
+}
+function fmtDate(iso){
+  if(!iso) return ''; const d=new Date(iso); if(isNaN(d)) return iso;
+  return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+}
+function relTime(iso){
+  if(!iso) return ''; const d=new Date(iso); if(isNaN(d)) return '';
+  const diff=(nowMs()-d.getTime())/1000, day=86400;
+  if(diff<0) return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  if(diff<3600) return Math.max(1,Math.round(diff/60))+'m ago';
+  if(diff<day) return Math.round(diff/3600)+'h ago';
+  if(diff<day*30) return Math.round(diff/day)+'d ago';
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+
+const store={
+  enabledFeeds(){ try{return JSON.parse(localStorage.getItem('bt_feeds'))||FEEDS.map(f=>f.key)}catch(e){return FEEDS.map(f=>f.key)} },
+  setFeeds(v){ localStorage.setItem('bt_feeds',JSON.stringify(v)); },
+  bind(key){ return localStorage.getItem('bt_bind_'+key)||null; },
+  setBind(key,id){ localStorage.setItem('bt_bind_'+key,String(id)); },
+};
+
+let WATCH=[];                 // [{key,label,billId}]
+let WATCH_TERMS=[];           // configured watch terms (e.g. Accenture)
+let current=null;             // active bill view-state
+let runToken=0;
+
+async function init(){
+  try{ const wl=await (await fetch('/api/watchlist')).json(); WATCH=wl.bills||[]; WATCH_TERMS=wl.watchTerms||[]; }
+  catch(e){ $('#results').innerHTML='<div class="empty"><div class="big">⚠️</div><h3>Helper not reachable</h3><div>Make sure the Bill Tracker helper is running in your terminal, then reload.</div></div>'; return; }
+  renderBills(); renderFeedToggles();
+  const first=WATCH.find(b=>resolvedId(b.key,b))||WATCH[0];
+  if(first) selectBill(first.key);
+}
+function resolvedId(key,b){ return store.bind(key) || (b&&b.billId) || null; }
+
+function renderBills(){
+  const box=$('#bills'); box.innerHTML='';
+  WATCH.forEach(b=>{
+    const id=resolvedId(b.key,b);
+    const row=el('button','bill'+(current&&current.key===b.key?' active':''));
+    row.innerHTML=`<span class="dot ${id?'on':'off'}" title="${id?'Tracking':'Awaiting introduction'}"></span>
+      <span class="nm">${esc(b.label)}<small>${id?('Bill '+id):'awaiting introduction'}</small></span>`;
+    row.onclick=()=>selectBill(b.key);
+    box.appendChild(row);
+  });
+}
+function renderFeedToggles(){
+  const box=$('#feeds'); box.innerHTML=''; const en=store.enabledFeeds();
+  FEEDS.forEach(f=>{
+    const row=el('label','srcrow');
+    row.innerHTML=`<input type="checkbox" ${en.includes(f.key)?'checked':''}><span class="badge ${f.cls}">${f.label}</span>`;
+    row.querySelector('input').onchange=e=>{
+      let cur=store.enabledFeeds();
+      if(e.target.checked){ if(!cur.includes(f.key))cur.push(f.key);} else cur=cur.filter(k=>k!==f.key);
+      store.setFeeds(cur); if(current&&current.header) renderAll();
+    };
+    box.appendChild(row);
+  });
+}
+
+function selectBill(key){
+  const b=WATCH.find(x=>x.key===key); if(!b) return;
+  const id=resolvedId(key,b);
+  current={key,label:b.label,billId:id,header:null,feeds:{},errors:{},explanatory:{},explLoaded:false};
+  renderBills();
+  if(!id){ showAwaiting(key,b.label); return; }
+  loadBill();
+}
+
+async function showAwaiting(key,label){
+  setHead(label,null,true);
+  const res=$('#results'); res.innerHTML='<div class="empty"><div class="big">⏳</div><h3>Awaiting introduction</h3><div>No live bill is bound to “'+esc(label)+'” yet. The moment a matching bill appears in Parliament it will show up below — bind it with one click.</div></div>';
+  let data;
+  try{ data=await (await fetch('/api/candidates?key='+encodeURIComponent(key))).json(); }catch(e){ return; }
+  const cands=(data.candidates||[]).filter(c=>!c.isAct);
+  if(!cands.length) return;
+  const wrap=el('div','section','<h2>Candidate bills currently before Parliament <span class="ct">— bind the right one</span></h2>');
+  cands.forEach(c=>{
+    const row=el('div','cand');
+    row.innerHTML=`<span class="nm">${esc(c.title)}<small>${esc(c.stage||'')} · ${esc(c.house||'')} · matched “${esc(c.matched)}”</small></span>
+      <button class="btn" data-id="${c.billId}">Track this</button>`;
+    row.querySelector('button').onclick=()=>{ store.setBind(key,c.billId); selectBill(key); toast('Now tracking “'+c.title+'”'); };
+    wrap.appendChild(row);
+  });
+  res.appendChild(wrap);
+}
+
+function setHead(label,header,awaiting){
+  const h=$('#billhead');
+  if(awaiting){ h.innerHTML=`<h1>${esc(label)}</h1><div class="meta"><span class="upd">awaiting introduction</span></div>`; return; }
+  if(!header){ h.innerHTML=`<h1>${esc(label)}</h1><div class="meta"><span class="upd"><span class="spin"></span> loading…</span></div>`; return; }
+  const ne=header.nextEvent;
+  const nextHtml = ne
+    ? `<span class="stage" style="color:#8fe09a;background:#11321f;border-color:#1d5435" title="Next scheduled event">▶ Next: ${esc(ne.description)} — ${esc(fmtDate(ne.date))}</span>`
+    : '<span class="upd">no next event scheduled yet</span>';
+  h.innerHTML=`<h1><a href="${esc(header.url)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(header.title||label)}</a></h1>
+    <div class="meta">
+      ${header.stage?`<span class="stage">${esc(header.stage)}</span>`:''}
+      ${houseBadge(header.house)}
+      ${header.isAct?'<span class="pill">Act of Parliament</span>':''}
+      ${nextHtml}
+      <span class="upd">updated ${esc(relTime(header.lastUpdate))}</span>
+    </div>`;
+}
+
+async function loadBill(){
+  const myRun=++runToken;
+  const key=current.key, billId=current.billId, since=$('#since').value;
+  setHead(current.label,null);
+  const res=$('#results'); res.innerHTML='';
+  store.enabledFeeds().forEach(()=>res.appendChild(el('div','skel')));
+
+  current.feeds={}; current.errors={}; current.explanatory={}; current.explLoaded=false;
+  loadExplanatory();                       // background pass — patches explanatory notes in inline
+  let headerSet=false;
+  const calls=['amendments','divisions','speeches'];
+  await Promise.all(calls.map(async which=>{
+    try{
+      const r=await fetch(`/api/track?key=${encodeURIComponent(key)}&billId=${billId}&since=${since}&feeds=${which}`);
+      const data=await r.json();
+      if(myRun!==runToken) return;
+      if(!headerSet && data.header){ current.header=data.header; headerSet=true; }
+      const inc=data.feeds||{};
+      for(const k in inc){
+        if(k==='mentions') current.feeds.mentions=(current.feeds.mentions||[]).concat(inc.mentions||[]);
+        else current.feeds[k]=inc[k];
+      }
+      if(current.feeds.mentions) current.feeds.mentions.sort((a,b)=>(new Date(b.date||0))-(new Date(a.date||0)));
+      Object.assign(current.errors, data.errors||{});
+    }catch(e){ if(myRun!==runToken)return; current.errors[which]=(e&&e.message)||'unreachable'; }
+    if(myRun!==runToken) return;
+    renderAll();
+  }));
+  if(myRun!==runToken) return;
+  renderAll();
+}
+
+async function loadExplanatory(){
+  const myRun=runToken, key=current.key, billId=current.billId, since=$('#since').value;
+  if(!billId) return;
+  try{
+    const r=await fetch(`/api/explanatory?key=${encodeURIComponent(key)}&billId=${billId}&since=${since}`);
+    const d=await r.json();
+    if(myRun!==runToken) return;
+    current.explanatory=d.explanatory||{};
+  }catch(e){ if(myRun!==runToken) return; }
+  if(myRun!==runToken) return;
+  current.explLoaded=true;
+  renderAll();
+}
+
+function renderAll(){
+  if(current.header) setHead(current.label,current.header);
+  renderBills();
+  const res=$('#results'); res.innerHTML='';
+  const en=store.enabledFeeds();
+  FEEDS.filter(f=>en.includes(f.key)).forEach(f=>{
+    const items=current.feeds[f.key];
+    const err = current.errors[f.key] || (f.key==='commitments'?current.errors['speeches']:null);
+    const loading = items===undefined && !err;
+    const sec=el('div','section');
+    const ct = items!==undefined ? `<span class="ct">— ${items.length}${f.key==='amendments'?'':' in window'}</span>`
+            : (loading?'<span class="ct">— <span class="spin"></span></span>':'');
+    let asAt='';
+    if(f.key==='amendments' && current.header && current.header.amendmentsAsAt)
+      asAt=` <span class="ct" title="Latest official amendment paper for this bill">· list as at ${esc(fmtDate(current.header.amendmentsAsAt.date))}</span>`;
+    if(f.key==='mentions' && WATCH_TERMS.length)
+      asAt=` <span class="ct" title="${esc(WATCH_TERMS.join(', '))}">· ${WATCH_TERMS.length} watch terms · in amendments &amp; any debate contribution</span>`;
+    sec.appendChild(el('h2',null,`<span class="fdot ${f.fdot}"></span>${f.label}${ct}${asAt}`));
+    if(loading){ sec.appendChild(el('div','skel')); res.appendChild(sec); return; }
+    if(err){ sec.appendChild(el('div','muted','⚠ couldn’t load — '+esc(err))); res.appendChild(sec); return; }
+    if(!items.length){ sec.appendChild(el('div','muted',emptyNote(f.key))); res.appendChild(sec); return; }
+    items.forEach(it=> sec.appendChild(renderCard(f,it)));
+    res.appendChild(sec);
+  });
+}
+function emptyNote(k){
+  return {amendments:'No amendments tabled at any stage yet.',
+    commitments:'No ministerial statements in the selected window. If the bill is in committee but only at the oral-evidence stage, ministers won’t make commitments until line-by-line debate begins — widen the window once it does.',
+    divisions:'No recorded divisions on this bill in the window (many amendments are decided without a vote). Committee divisions are read from the transcript; widen the window if the committee sat earlier.',
+    mentions:(WATCH_TERMS.length?('No watch terms found in this bill’s amendments or debate contributions in the window.'):'No watch terms configured.')}[k]||'Nothing yet.';
+}
+
+function renderCard(f,it){
+  const card=el('div','card');
+  if(f.key==='amendments'){
+    const gov = it.govTag==='Government'?'<span class="pill gov">Government</span>'
+      : (it.govTag==='Non-government'?'<span class="pill">Backbench / Opposition</span>':'');
+    const dec = it.decision?`<span class="pill ${/agreed/i.test(it.decision)?'good':'bad'}" title="${esc(it.decisionExplanation||'')}">${esc(it.decision)}</span>`:'';
+    const decChg = it.decisionChanged?'<span class="pill" style="background:#33301a;border-color:#5a4427;color:#e8b66b">decision changed</span>':'';
+    const sponsors=(it.sponsors||[]).map(s=>memberChip(s.name,s.party,null,s.lead)).join('');
+    const ex = current.explanatory ? current.explanatory[it.amendmentId] : null;
+    const expl = (ex && ex.explanatory)
+      ? `<p class="explan"><span>${esc(ex.prefix||'Member’s explanatory statement')}</span> ${esc(ex.explanatory)}</p>`
+      : (current.explLoaded ? '' : '<p class="explan loadingx"><span class="spin"></span> loading explanatory statement…</p>');
+    const seen = it.observed?`<span class="when" title="When the tracker first saw this amendment — equals its tabled date for amendments that appear after tracking began; for the initial batch it's the date tracking started">· first seen ${esc(fmtDate(it.observed))}</span>`:'';
+    card.innerHTML=`<div class="meta"><span class="badge b-amend">${esc(it.title)}</span>${gov}${dec}${decChg}
+        <span class="when">${esc(it.stage||'')}</span>${seen}</div>
+      ${it.text?`<p class="body">${esc(it.text)}</p>`:''}
+      ${expl}
+      <div class="sponsors">${sponsors||'<span class="tag">No named sponsor</span>'}
+        <a class="tag" href="${esc(it.url)}" target="_blank" rel="noopener">open ↗</a></div>`;
+  } else if(f.key==='commitments'){
+    const tag = it.kind==='commitment' ? '<span class="pill good">Commitment</span>'
+      : it.kind==='evidence' ? '<span class="pill" style="background:#33261c;border-color:#5a4427;color:#e3b58a">Evidence question</span>'
+      : '<span class="pill">Response</span>';
+    const body = it.hasCommitment ? highlight(it.passage,it.phrase) : esc(it.passage);
+    const flagged = (it.hasCommitment && it.phrase) ? `<span class="tag">flagged: “${esc(it.phrase)}”</span>` : '';
+    card.innerHTML=`<div class="meta"><span class="badge b-commit">Minister</span>${tag}
+        ${memberChip(it.member,it.party)} ${it.role?`<span class="pill role">${esc(it.role)}</span>`:''}
+        ${houseBadge(it.house)} <span class="when">${esc(relTime(it.date))}</span></div>
+      <p class="body">${body}</p>
+      <div class="tags">${flagged}<span class="tag">${esc(it.debate||'')}</span>
+        <a class="tag" href="${esc(it.url)}" target="_blank" rel="noopener">read in Hansard ↗</a></div>`;
+  } else if(f.key==='divisions'){
+    const r=it.result||'';
+    const good=/agreed|passed|win|^content/i.test(r) && !/not content|negativ|rejected|disagreed/i.test(r);
+    const cttee=it.committee?'<span class="pill">Committee</span>':'';
+    const subj = it.subject&&it.subject.text?`<p class="explan"><span>What it was on</span> ${esc(it.subject.text)}</p>`:'';
+    card.innerHTML=`<div class="meta"><span class="badge b-div">Vote</span>${houseBadge(it.house)}${cttee}
+        <span class="pill ${good?'good':'bad'}">${esc(it.result)}</span>
+        <span class="when">${esc(relTime(it.date))}</span></div>
+      <h3><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3>
+      ${subj}
+      <div class="tags"><span class="tag">Ayes ${it.ayes==null?'–':it.ayes} · Noes ${it.noes==null?'–':it.noes}</span></div>`;
+  } else if(f.key==='mentions'){
+    const isAmd=it.source==='amendment';
+    const srcLabel = isAmd?'In amendment':(it.source==='ministerial'?'In ministerial statement':'In debate');
+    const termPills=(it.terms||[]).map(t=>`<span class="pill" style="background:#3d1f2a;border-color:#5a2a3a;color:#f0a8bd">${esc(t)}</span>`).join(' ');
+    const who = isAmd ? `<span class="pill">${esc(it.title||'Amendment')}</span>`
+      : `${memberChip(it.member,it.party)} ${it.role?`<span class="pill role">${esc(it.role)}</span>`:''}`;
+    card.innerHTML=`<div class="meta"><span class="badge b-men">${srcLabel}</span>
+        ${termPills} ${who} ${houseBadge(it.house)} <span class="when">${esc(relTime(it.date))}</span></div>
+      <p class="body">${highlightTerms(it.passage,it.terms)}</p>
+      <div class="tags"><span class="tag">${esc(it.debate||it.stage||'')}</span>
+        <a class="tag" href="${esc(it.url)}" target="_blank" rel="noopener">${isAmd?'open ↗':'read in Hansard ↗'}</a></div>`;
+  }
+  return card;
+}
+function highlight(text,phrase){
+  text=esc(text); if(!phrase) return text;
+  try{ return text.replace(new RegExp('('+phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','i'),'<mark>$1</mark>'); }
+  catch(e){ return text; }
+}
+function highlightTerms(text,terms){
+  let out=esc(text);
+  (terms||[]).forEach(t=>{ const et=esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); try{ out=out.replace(new RegExp('('+et+')','ig'),'<mark>$1</mark>'); }catch(e){} });
+  return out;
+}
+
+function copyMD(){
+  if(!current||!current.header){ toast('Load a bill first'); return; }
+  const h=current.header; let md=`# ${h.title} — Flint bill tracker\n_${new Date().toLocaleString('en-GB')} · ${h.stage||''} · ${h.house||''}_\n\n`;
+  FEEDS.forEach(f=>{
+    const items=current.feeds[f.key]; if(!items||!items.length) return;
+    const aa=(f.key==='amendments'&&current.header&&current.header.amendmentsAsAt)?` _(list as at ${fmtDate(current.header.amendmentsAsAt.date)})_`:'';
+    md+=`## ${f.label} (${items.length})${aa}\n\n`;
+    items.forEach(it=>{
+      if(f.key==='amendments'){ const ex=(current.explanatory||{})[it.amendmentId]; md+=`- **${it.title}**${it.govTag?` _(${it.govTag})_`:''}${it.decision?` — ${it.decision}`:''}${it.observed?` — first seen ${new Date(it.observed).toLocaleDateString('en-GB')}`:''} — ${(it.sponsors||[]).map(s=>s.name).slice(0,3).join(', ')}${(it.sponsors||[]).length>3?' et al.':''}\n  ${(it.text||'').slice(0,200)}${ex&&ex.explanatory?`\n  _${ex.prefix}:_ ${ex.explanatory}`:''}\n`; }
+      else if(f.key==='commitments') md+=`- **${it.member}** (${it.role||'minister'}) — ${it.kind==='commitment'?`commitment: “${it.phrase}”`:(it.kind==='evidence'?'evidence question':'response')} — ${it.date?new Date(it.date).toLocaleDateString('en-GB'):''}\n  ${(it.passage||'').replace(/\n/g,' ')}\n  ${it.url}\n`;
+      else if(f.key==='divisions') md+=`- **${it.title}** — ${it.result} (Ayes ${it.ayes}, Noes ${it.noes}) — ${it.date?new Date(it.date).toLocaleDateString('en-GB'):''}${it.subject&&it.subject.text?`\n  _What it was on:_ ${it.subject.text}`:''}\n  ${it.url}\n`;
+      else if(f.key==='mentions') md+=`- **${(it.terms||[]).join(', ')}** — ${it.source==='amendment'?(it.title||'Amendment'):(it.member+(it.role?` (${it.role})`:''))} — ${it.date?new Date(it.date).toLocaleDateString('en-GB'):''}\n  ${(it.passage||'').replace(/\n/g,' ')}\n  ${it.url}\n`;
+    });
+    md+='\n';
+  });
+  navigator.clipboard.writeText(md).then(()=>toast('Markdown copied — paste into your report')).catch(()=>toast('Copy failed'));
+}
+
+$('#refresh').onclick=()=>{ if(current&&current.billId) loadBill(); };
+$('#since').onchange=()=>{ if(current&&current.billId) loadBill(); };
+$('#copy').onclick=copyMD;
+init();
+</script>
+</body>
+</html>
